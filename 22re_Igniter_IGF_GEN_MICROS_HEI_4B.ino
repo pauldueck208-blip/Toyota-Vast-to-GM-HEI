@@ -19,11 +19,11 @@ const int IGT = 4;      // IGT input pin
 const int HEITIME = 0;  // HEI timing ignore pin?
 
 volatile bool IGF_trigger;        // Triggers IGF pulse
-bool IGT_hap;                     // IGT State
-byte IGT_times = 3;               // How many times IGT needs to come for Hei to switch to that signal.
-volatile byte IGT_keep;           // Keeps track of how many times in succession IGT has been triggered.
+volatile byte IGT_hap;            // IGT State
 volatile unsigned long IGT_last;  // Last time IGT was validated
+const int IGT_amount = 3;         // Amount of times IGT needs to trigger
 const int IGT_drop = 300;         // Time before switch to NE
+const int IGT_start = IGT_amount * IGT_drop;        // Time before IGT_hap is reset back to 0 in case of not being used
 const int IGF_time = 1200;        // Duration of the IGF
 unsigned long IFG_micros;         // To keep time
 
@@ -50,38 +50,32 @@ void loop() {
   }
 
   // Hei IGT input switching
-  if (IGT_keep >= IGT_times) {
-    digitalWrite(HEITIME, HIGH);
-  } else {
+  if (millis() >= IGT_last) {
+    IGT_last = millis() + IGT_start;
     digitalWrite(HEITIME, LOW);
-  }
-
-  if (millis() >= IGT_last + IGT_drop) {
-    IGT_keep = 0;
     IGT_hap = 0;
   }
 }
 
 void IGT_sense() {  //IGT isr
-  IGT_keep = IGT_keep + 1;
-  IGT_calculate(IGT_keep, IGT_last, IGT_hap);
-  if (IGT_hap = 1) {
+  IGT_hap = IGT_hap + 1;
+  if (IGT_hap >= IGT_amount) {
+    IGT_last = millis() + IGT_drop;
+    digitalWrite(HEITIME, HIGH);
+  }
+  if (IGT_hap >= IGT_amount + 100) {
+    IGT_hap = IGT_amount + 100;
+    ;
+  }
+  if (IGT_hap >= IGT_amount) {
     IGF_trigger = 1;
   }
 }
 
 void NE_sense() {  //NE isr
-  if (IGT_hap = 1) {
+  if (IGT_hap >= IGT_amount) {
     return;
   } else {
     IGF_trigger = 1;
-  }
-}
-
-void IGT_calculate(int num, unsigned long lasttime, bool reliable) {
-  if (num >= 3) {
-    lasttime = millis;
-    num = 0;
-    reliable = 1;
   }
 }
